@@ -155,6 +155,7 @@ tr.on td { background: var(--sage); color: var(--sage-ink); font-weight: 600; }
     <p class="hint" id="checkout-soon">Online checkout is coming soon. For now, please use your refill request form.</p>
     <p class="hint">Your prescription is reviewed by your provider before it is filled. If your dose or price changes, we tell you before we bill you.</p>
   </section>
+  <p class="msg" id="lowno" hidden>A 3-month supply is not available at a low dose (up to 5 mg a week), so the figures above are for one fill.</p>
   <p class="msg" id="same" hidden>At your dose, one fill already lasts about 3 months, so the figures above are for one fill.</p>
   <p class="msg" id="over" hidden>Doses above 15 mg a week are priced individually. Please ask your care team.</p>
 
@@ -162,7 +163,7 @@ tr.on td { background: var(--sage); color: var(--sage-ink); font-weight: 600; }
     <div class="wrap">
       <table>
         <tr><th>Weekly dose</th><th>One fill, on a plan</th><th>One fill, without</th><th>3 months, on a plan</th><th>3 months, without</th></tr>
-        <tr id="row-0"><td>Low: up to 5 mg</td><td>$179</td><td>$299</td><td>$485</td><td>$805</td></tr>
+        <tr id="row-0"><td>Low: up to 5 mg</td><td>$179</td><td>$299</td><td>Not available</td><td>Not available</td></tr>
         <tr id="row-1"><td>Medium: over 5, up to 8.5 mg</td><td>$299</td><td>$449</td><td>$675</td><td>$1,010</td></tr>
         <tr id="row-2"><td>High: over 8.5, up to 13 mg</td><td>$419</td><td>$479</td><td>$1,005</td><td>$1,150</td></tr>
         <tr id="row-3"><td>Very high: over 13, up to 15 mg</td><td>$549</td><td>$649</td><td>$1,110</td><td>$1,315</td></tr>
@@ -174,7 +175,7 @@ tr.on td { background: var(--sage); color: var(--sage-ink); font-weight: 600; }
     <p><strong>Lower dose, lower monthly cost.</strong> A lower dose makes one fill last longer.</p>
     <p><strong>No monthly billing.</strong> You pay only when we fill your prescription.</p>
     <p><strong>Dose going up?</strong> We tell you the new price before we bill you.</p>
-    <p><strong>3-month supply.</strong> For patients on a steady dose. There is one price for each dose group, covering about 12 weeks at the top dose of the group, at 10% less per vial than single fills. It is not available while your dose is being adjusted.</p>
+    <p><strong>3-month supply.</strong> For patients on a steady medium, high or very high dose. It is not available at a low dose. There is one price for each dose group, covering about 12 weeks at the top dose of the group, at 10% less per vial than single fills. It is not available while your dose is being adjusted.</p>
     <p>These are estimates. Monthly figures are rounded to the nearest $5, and a fill is used within about 10 weeks.</p>
   </footer>
 </main>
@@ -192,7 +193,7 @@ tr.on td { background: var(--sage); color: var(--sage-ink); font-weight: 600; }
   // 3-month supply (Dec 1 2026): one fixed price per dose group, sized to cover about 12 weeks at the TOP dose of
   // the group (v3 vials) at 10% less per vial. These must match the GoHighLevel "Tirzepatide 90 Day" products.
   var tiers = [
-    { name: "Low dose", max: 5, vials: 1, plan: 179, none: 299, v3: 3, plan3: 485, none3: 805 },
+    { name: "Low dose", max: 5, vials: 1, plan: 179, none: 299, v3: 0 }, // no 3-month supply at low dose
     { name: "Medium dose", max: 8.5, vials: 2, plan: 299, none: 449, v3: 5, plan3: 675, none3: 1010 },
     { name: "High dose", max: 13, vials: 3, plan: 419, none: 479, v3: 8, plan3: 1005, none3: 1150 },
     { name: "Very high dose", max: 15, vials: 4, plan: 549, none: 649, v3: 9, plan3: 1110, none3: 1315 }
@@ -208,15 +209,17 @@ tr.on td { background: var(--sage); color: var(--sage-ink); font-weight: 600; }
     document.getElementById("order").hidden = over;
     document.getElementById("results").hidden = over;
     document.getElementById("over").hidden = !over;
-    if (over) document.getElementById("same").hidden = true;
+    if (over) { document.getElementById("same").hidden = true; document.getElementById("lowno").hidden = true; }
     var idx = -1;
     for (var i = 0; i < tiers.length; i++) { if (dose <= tiers[i].max) { idx = i; break; } }
     for (var r = 0; r < tiers.length; r++) { document.getElementById("row-" + r).classList.toggle("on", r === idx); }
     if (over || idx < 0) { set("tier", "Above 15 mg"); return; }
     var t = tiers[idx];
     var need = Math.ceil(dose * 12 / 22 - 1e-9);
-    var three = months3 && need > t.vials && dose > 2.2;
-    document.getElementById("same").hidden = !(months3 && !three);
+    var three = months3 && t.v3 > 0 && need > t.vials && dose > 2.2;
+    var lowOnly = months3 && !(t.v3 > 0);
+    document.getElementById("lowno").hidden = !lowOnly;
+    document.getElementById("same").hidden = !(months3 && !three && !lowOnly);
     var vials = three ? t.v3 : t.vials, mg = vials * 22;
     var cap = three ? MAX_WEEKS_3 : MAX_WEEKS;
     var weeks = Math.min(mg / dose, cap);
